@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ur">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Love Game — محبت کا گیم</title>
+  <style>
+    body{
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans Arabic','Noto Sans',sans-serif;
+      background:linear-gradient(135deg,#fce7f3 0%, #fff5f0 100%);
+      color:#2b2b2b;
+      padding:20px;
+      display:flex;
+      justify-content:center;
+      direction:rtl;
+    }
+    .card{
+      width:100%;
+      max-width:720px;
+      background:#fff;
+      border-radius:12px;
+      box-shadow:0 10px 30px rgba(16,24,40,0.08);
+      padding:20px;
+    }
+    h1{margin:0 0 8px 0;font-size:22px}
+    p.lead{margin:0 0 18px 0;color:#6b7280;font-size:14px}
+    .row{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+    input{
+      flex:1;
+      padding:10px;
+      border-radius:8px;
+      border:1px solid #e6e6e9;
+      font-size:14px;
+      direction:rtl;
+    }
+    button{
+      padding:10px 14px;
+      border-radius:8px;
+      border:0;
+      background:#ef476f;
+      color:white;
+      cursor:pointer;
+      font-weight:600;
+      font-size:14px;
+      white-space:nowrap;
+    }
+    .result{
+      margin-top:16px;
+      padding:14px;
+      border-radius:10px;
+      background:#fff8fb;
+      border:1px solid #fde8f2;
+      font-size:14px;
+    }
+    .big{font-size:32px;font-weight:700;margin:6px 0}
+    .small{color:#6b7280;font-size:12px}
+    .muted{color:#8b8b98}
+    .share{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Love Game — محبت کا گیم</h1>
+    <p class="lead">
+      صرف لڑکے اور لڑکی کا نام لکھیں اور "محبت پوائنٹ نکالیں" دبائیں۔ ہر نام کے جوڑے کے لیے ہمیشہ ایک ہی رزلٹ آئے گا۔
+    </p>
+
+    <div class="row">
+      <input id="maleName" placeholder="لڑکے کا نام لکھیں" aria-label="Male name">
+      <input id="femaleName" placeholder="لڑکی کا نام لکھیں" aria-label="Female name">
+    </div>
+
+    <div class="row">
+      <button id="calcBtn">محبت پوائنٹ نکالیں</button>
+      <button id="clearBtn" style="background:#6b7280">ری سیٹ کریں</button>
+    </div>
+
+    <div id="output" class="result" style="display:none" aria-live="polite">
+      <div><span class="small">محبت پوائنٹ</span></div>
+      <div id="score" class="big">0%</div>
+      <div id="msg" class="muted small">—</div>
+
+      <hr style="margin:12px 0;border:none;border-top:1px dashed #f3d7e6">
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:160px">
+          <div class="small">لڑکے کا نام</div>
+          <div id="outMale" style="font-weight:600">-</div>
+          <div class="small">ممکنہ تاریخِ پیدائش</div>
+          <div id="dobMale" class="muted">-</div>
+        </div>
+        <div style="flex:1;min-width:160px">
+          <div class="small">لڑکی کا نام</div>
+          <div id="outFemale" style="font-weight:600">-</div>
+          <div class="small">ممکنہ تاریخِ پیدائش</div>
+          <div id="dobFemale" class="muted">-</div>
+        </div>
+      </div>
+
+      <div class="share">
+        <button id="copyBtn" style="background:#2b8aef">رزلٹ کاپی کریں</button>
+        <button id="saveBtn" style="background:#34d399">امیج میں سیو کریں</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ---------- Deterministic Love Logic ----------
+function xmur3(str) {
+  for(var i=0,h=1779033703|0;i<str.length;i++){
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = h<<13 | h>>>19;
+  }
+  return function() {
+    h = Math.imul(h ^ (h>>>16), 2246822507);
+    h = Math.imul(h ^ (h>>>13), 3266489909);
+    return (h ^= h>>>16) >>> 0;
+  }
+}
+function mulberry32(a) {
+  return function() {
+    var t = a += 0x6D2B79F5;
+    t = Math.imul(t ^ t>>>15, t | 1);
+    t = t ^ t + Math.imul(t ^ t>>>7, t | 61);
+    return ((t ^ t>>>14) >>> 0) / 4294967296;
+  }
+}
+
+function seededValues(male, female) {
+  const combo = (male||"").trim().toLowerCase() + '::' + (female||"").trim().toLowerCase();
+  const hfunc = xmur3(combo || "empty");
+  const seed = hfunc();
+  const rng = mulberry32(seed);
+
+  const score = Math.floor(rng()*101); // 0–100%
+
+  function genDOB() {
+    const year = 1970 + Math.floor(rng() * (2006 - 1970 + 1)); // 1970–2006
+    const month = 1 + Math.floor(rng() * 12);
+    const mdays = [
+      31,
+      ((year%4===0 && year%100!==0) || (year%400===0)) ? 29 : 28,
+      31,30,31,30,31,31,30,31,30,31
+    ];
+    const day = 1 + Math.floor(rng() * mdays[month-1]);
+    return {day,month,year};
+  }
+
+  const dobMale = genDOB();
+  const dobFemale = genDOB();
+
+  return {score, dobMale, dobFemale, seed};
+}
+
+function fmtDate(d) {
+  const months = ['جنوری','فروری','مارچ','اپریل','مئی','جون','جولائی','اگست','ستمبر','اکتوبر','نومبر','دسمبر'];
+  return `${String(d.day).padStart(2,'0')} ${months[d.month-1]} ${d.year}`;
+}
+
+function messageForScore(s) {
+  if (s >= 90) return "تقریباً پر فیکٹ جوڑی ✨";
+  if (s >= 75) return "بہت اچھی جوڑی — مزاج ملتے ہیں۔";
+  if (s >= 50) return "درمیانہ میچ — تھوڑی محنت سے چل سکتا ہے۔";
+  if (s >= 30) return "کم کمپٹیبل — سمجھوتہ زیادہ کرنا پڑے گا۔";
+  return "مشکل میچ — دل سے سوچیں اور فیصلہ کریں۔";
+}
+
+// ---------- Events ----------
+document.getElementById('calcBtn').addEventListener('click', ()=> {
+  const male = document.getElementById('maleName').value || '';
+  const female = document.getElementById('femaleName').value || '';
+
+  if (!male.trim() || !female.trim()) {
+    alert('براہِ کرم دونوں کے نام لکھیں: لڑکا اور لڑکی۔');
+    return;
+  }
+
+  const res = seededValues(male, female);
+
+  document.getElementById('output').style.display = 'block';
+  document.getElementById('score').textContent = res.score + '%';
+  document.getElementById('msg').textContent = messageForScore(res.score);
+
+  document.getElementById('outMale').textContent = male;
+  document.getElementById('dobMale').textContent = fmtDate(res.dobMale);
+
+  document.getElementById('outFemale').textContent = female;
+  document.getElementById('dobFemale').textContent = fmtDate(res.dobFemale);
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=> {
+  document.getElementById('maleName').value = '';
+  document.getElementById('femaleName').value = '';
+  document.getElementById('output').style.display = 'none';
+});
+
+// رزلٹ کاپی کریں
+document.getElementById('copyBtn').addEventListener('click', ()=> {
+  const out = document.getElementById('output');
+  if (out.style.display === 'none') { 
+    alert('پہلے رزلٹ نکالیں۔');
+    return;
+  }
+  const male = document.getElementById('outMale').textContent;
+  const female = document.getElementById('outFemale').textContent;
+  const score = document.getElementById('score').textContent;
+  const dm = document.getElementById('dobMale').textContent;
+  const df = document.getElementById('dobFemale').textContent;
+
+  const txt = 
+`Love Game Result
+لڑکا: ${male}
+لڑکی: ${female}
+محبت پوائنٹ: ${score}
+لڑکے کی ممکنہ DOB: ${dm}
+لڑکی کی ممکنہ DOB: ${df}`;
+
+  navigator.clipboard?.writeText(txt).then(
+    ()=> alert('رزلٹ کاپی ہو گیا!'),
+    ()=> alert('کاپی نہیں ہو سکا، براہ کرم خود سلیکٹ کر کے کاپی کریں۔')
+  );
+});
+
+// امیج جیسا پیج سیو کرنے کے لیے (پرنٹ/اسکرین شاٹ)
+document.getElementById('saveBtn').addEventListener('click', ()=> {
+  const out = document.getElementById('output');
+  if (out.style.display === 'none') { 
+    alert('پہلے رزلٹ نکالیں۔');
+    return;
+  }
+  const html = `
+  <html lang="ur" dir="rtl">
+    <head>
+      <meta charset="utf-8">
+      <title>Love Game Result</title>
+      <style>
+        body{font-family:system-ui,'Noto Sans Arabic';background:#fff;padding:20px;direction:rtl}
+        .box{border:1px solid #f3d7e6;padding:20px;border-radius:10px;max-width:420px;margin:auto}
+      </style>
+    </head>
+    <body>
+      <div class="box">${out.innerHTML}</div>
+    </body>
+  </html>`;
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+});
+</script>
+</body>
+</html>
